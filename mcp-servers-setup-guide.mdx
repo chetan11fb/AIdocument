@@ -1,0 +1,776 @@
+---
+title: "MCP Servers Setup & Custom Agent Usage Guide"
+description: "Setup MCP servers for GitHub Copilot in VS Code and use the custom agent for story implementation"
+sidebarTitle: "MCP Servers Guide"
+---
+
+<Note>
+  Created by Chetan Khandelwal
+</Note>
+
+## Table of Contents
+
+1. [What is MCP?](#1-what-is-mcp)
+2. [Prerequisites](#2-prerequisites)
+3. [MCP Server Setup in VS Code](#3-mcp-server-setup-in-vs-code)
+   - [Azure DevOps MCP](#31-azure-devops-mcp)
+   - [Figma MCP](#32-figma-mcp)
+   - [GitHub MCP](#33-github-mcp)
+   - [Playwright MCP](#34-playwright-mcp)
+4. [How to Use the Custom Agent](#4-how-to-use-the-custom-agent)
+5. [Real Examples with Story Number](#5-real-examples-with-story-number)
+6. [Troubleshooting](#6-troubleshooting)
+
+---
+
+## 1. What is MCP?
+
+**MCP (Model Context Protocol)** is an open standard that allows GitHub Copilot to connect to external tools and data sources, like Azure DevOps, Figma, GitHub, and Playwright, directly inside VS Code.
+
+Think of MCP servers as **plugins that extend Copilot's brain**:
+
+```text
+GitHub Copilot Chat
+      │
+      ├── Azure DevOps MCP  →  Reads your ADO stories, tasks, acceptance criteria
+      ├── Figma MCP          →  Reads your Figma designs, components, layouts
+      ├── GitHub MCP         →  Reads PRs, issues, repos
+      └── Playwright MCP     →  Runs browser automation for E2E tests
+```
+
+---
+
+## 2. Prerequisites
+
+| Requirement | Details |
+| --- | --- |
+| VS Code | v1.90\+ (latest recommended) |
+| GitHub Copilot | Extension installed \+ active license |
+| GitHub Copilot Chat | Extension installed |
+| Node.js | v18\+ (for npx-based MCP servers) |
+| Azure DevOps Access | PAT token with Work Items (Read) scope |
+| Figma Access | Personal Access Token from figma.com |
+
+---
+
+## 3. MCP Server Setup in VS Code
+
+All MCP servers are configured in a single file:
+
+**File location:** `C:\Users\{YourUsername}\AppData\Roaming\Code\User\mcp.json`
+
+### How to open it
+
+1. Press `Ctrl + Shift + P`
+2. Type: **"Open MCP Settings"** and select it
+3. The `mcp.json` file will open
+
+---
+
+### 3.1 Azure DevOps MCP
+
+**Purpose:** Lets Copilot fetch ADO stories, acceptance criteria, tasks, comments.
+
+```json
+"microsoft/azure-devops-mcp": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+        "-y",
+        "@azure-devops/mcp",
+        "BHADO"
+    ],
+    "env": {
+        "AZURE_DEVOPS_PAT": "YOUR_ADO_PAT_TOKEN_HERE"
+    }
+}
+```
+
+#### How to get your Azure DevOps PAT
+
+1. Go to `https://dev.azure.com/{your-org}`
+2. Click your **profile icon** (top right), then **Personal Access Tokens**
+3. Click **\+ New Token**
+4. Set:
+   - Name: `Copilot-MCP`
+   - Expiration: 90 days
+   - Scopes: ✅ **Work Items (Read)** \+ ✅ **Code (Read)**
+5. Copy the token and paste it in `mcp.json`
+
+<Warning>
+  Never commit your PAT to Git. Use environment variable `${env:YOUR_ENV_VAR}` instead.
+</Warning>
+
+---
+
+### 3.2 Figma MCP
+
+**Purpose:** Lets Copilot read your Figma designs, component names, properties, styles, layouts.
+
+```json
+"com.figma.mcp/mcp": {
+    "type": "http",
+    "url": "https://mcp.figma.com/mcp"
+}
+```
+
+#### How to get your Figma Access Token
+
+1. Go to `https://www.figma.com`
+2. Click your **profile icon**, then **Settings**
+3. Scroll to **Personal Access Tokens**
+4. Click **\+ Generate new token**
+5. Name it: `VSCode-Copilot`
+6. Copy and store it securely
+
+<Info>
+  The Figma MCP at `https://mcp.figma.com/mcp` uses OAuth. VS Code will prompt you to authenticate in the browser the first time.
+</Info>
+
+---
+
+### 3.3 GitHub MCP
+
+**Purpose:** Lets Copilot read GitHub PRs, issues, repositories, and code.
+
+```json
+"io.github.github/github-mcp-server": {
+    "type": "http",
+    "url": "https://api.githubcopilot.com/mcp/"
+}
+```
+
+<Info>
+  This uses your existing GitHub Copilot authentication, no extra setup needed.
+</Info>
+
+---
+
+### 3.4 Playwright MCP
+
+**Purpose:** Lets Copilot open a browser, interact with pages, and help write/run E2E tests.
+
+```json
+"microsoft/playwright-mcp": {
+    "type": "stdio",
+    "command": "npx",
+    "args": [
+        "@playwright/mcp@latest"
+    ]
+}
+```
+
+<Info>
+  Requires Node.js. Install Playwright browsers first: `npx playwright install`
+</Info>
+
+---
+
+### Complete mcp.json Example (Ready to Use)
+
+```json
+{
+    "servers": {
+        "microsoft/azure-devops-mcp": {
+            "type": "stdio",
+            "command": "npx",
+            "args": [
+                "-y",
+                "@azure-devops/mcp",
+                "BHADO"
+            ],
+            "env": {
+                "AZURE_DEVOPS_PAT": "your-ado-pat-token-here"
+            }
+        },
+        "com.figma.mcp/mcp": {
+            "type": "http",
+            "url": "https://mcp.figma.com/mcp"
+        },
+        "io.github.github/github-mcp-server": {
+            "type": "http",
+            "url": "https://api.githubcopilot.com/mcp/"
+        },
+        "microsoft/playwright-mcp": {
+            "type": "stdio",
+            "command": "npx",
+            "args": ["@playwright/mcp@latest"]
+        }
+    }
+}
+```
+
+---
+
+### How to Verify MCP Servers are Running
+
+1. Open **Copilot Chat** (`Ctrl + Alt + I`)
+2. In the chat window, look for the **Tools icon** (🔧) at the bottom
+3. Click it. You should see all connected MCP tools listed
+4. Or type in chat: `What MCP tools do you have available?`
+
+---
+
+## 4. How to Use the Custom Agent
+
+The custom agent lives at:
+
+```text
+.github/generic_agent/fullstack-figma-cross-repo-story-agent.agent.md
+```
+
+### Option A: Use via @agent in Copilot Chat ⭐ (RECOMMENDED)
+
+**Step-by-step:**
+
+1. **Open Copilot Chat**
+   - Press `Ctrl + Alt + I` (or `Cmd + Alt + I` on Mac)
+   - Copilot Chat panel opens at the bottom-right of VS Code
+2. **Click the Agent Selector** (top-left of chat panel)
+   - Shows dropdown with: `@workspace`, `@agent`, etc.
+   - Click the dropdown arrow
+3. **Select the Custom Agent**
+   - Find: **`fullstack-figma-cross-repo-story-agent`**
+   - Click to select it
+4. **Type Your Prompt with Story Number**
+   - Example: `Implement story 34445`
+   - Or with Figma: `Implement story 34445 with Figma design: https://figma.com/...`
+5. **Press Enter** and the agent starts analyzing and generating code
+
+---
+
+### Option B: Reference Agent File Directly
+
+1. In Copilot Chat, click the **Attachment icon** (📎)
+2. Select: `.github/generic_agent/fullstack-figma-cross-repo-story-agent.agent.md`
+3. Type your prompt with story number
+4. Send
+
+---
+
+### Agent Flow Diagram
+
+```mermaid
+flowchart TD
+    A["🎯 You in Copilot Chat"] -->|"Type: Implement story 34445"| B["🤖 Custom Agent Activated"]
+    
+    B -->|"Fetches story data"| C["📋 Azure DevOps API"]
+    C -->|"Returns: Title, Description, Criteria"| D["📝 Story Context"]
+    
+    B -->|"Reads design if provided"| E["🎨 Figma API"]
+    E -->|"Returns: Components, Styles, Layout"| F["🖼️ Design Context"]
+    
+    D --> G["🔍 Workspace Analysis"]
+    F --> G
+    
+    G -->|"Scans workspace"| H["📂 Multi-Repo Detection"]
+    H -->|"Finds: Angular, .NET, Database files"| I["📊 Impact Assessment"]
+    
+    I --> J["✅ Present Implementation Plan"]
+    J -->|"Awaits approval"| K{User Approves?}
+    
+    K -->|Yes| L["⚙️ Code Generation"]
+    K -->|No| M["❌ Cancel/Modify Request"]
+    
+    L -->|"Generates"| N["📄 Angular Component<br/>🔷 .NET Service<br/>✅ Unit Tests"]
+    
+    N --> O["💾 Files Created/Updated"]
+    O --> P["✨ Implementation Complete"]
+    
+    style A fill:#4CAF50,color:#fff
+    style B fill:#2196F3,color:#fff
+    style C fill:#FF9800,color:#fff
+    style E fill:#FF9800,color:#fff
+    style P fill:#4CAF50,color:#fff
+```
+
+---
+
+### User Interface Layout
+
+```text
+┌─ VS Code ────────────────────────────────────────────────────┐
+│                                                               │
+│  Editor (Left)              Copilot Chat (Right)             │
+│  ┌──────────────────┐       ┌──────────────────────────┐     │
+│  │                  │       │ 🤖 GitHub Copilot Chat   │     │
+│  │  Your code       │       │                          │     │
+│  │  files here      │       │ Agent: ▼ fullstack-fig.. │◄──┐ │
+│  │                  │       │                          │  │ │
+│  │                  │       │ ┌──────────────────────┐ │  │ │
+│  │                  │       │ │ Implement story      │ │  │ │
+│  │                  │       │ │ 34445                │ │  │ │
+│  │                  │       │ │                      │ │  │ │
+│  │                  │       │ └──────────────────────┘ │  │ │
+│  │                  │       │ [📎 Attach] [📤 Send]   │  │ │
+│  │                  │       │                          │  │ │
+│  │                  │       │ 🔧 Tools                 │  │ │
+│  │                  │       │ ✅ Azure DevOps MCP      │  │ │
+│  │                  │       │ ✅ Figma MCP            │  │ │
+│  │                  │       │ ✅ Playwright MCP       │  │ │
+│  └──────────────────┘       └──────────────────────────┘  │ │
+│                                                            │ │
+│  Click here ────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 5. Real Examples with Story Number
+
+### Example 1: Simple story implementation (Story 34445)
+
+**Step 1:** Open Copilot Chat and select `fullstack-figma-cross-repo-story-agent`
+
+**Step 2:** Type this in chat:
+
+```text
+Implement story 34445
+```
+
+**Step 3:** Agent will:
+
+- ✅ Fetch story 34445 from Azure DevOps
+- ✅ Read acceptance criteria and requirements
+- ✅ Scan your workspace for affected files
+- ✅ Show you an implementation plan
+- ✅ Wait for your approval before generating code
+
+**Expected Output:**
+
+```text
+Story 34445 Analysis Complete
+
+Title: [Feature Name from ADO]
+Description: [Story description]
+Acceptance Criteria:
+  1. [Criteria 1]
+  2. [Criteria 2]
+  3. [Criteria 3]
+
+Impact Analysis:
+  ✅ Angular Files: 
+     - src/app/components/...
+     - src/app/services/...
+  ✅ .NET Core Files:
+     - Controllers/...
+     - Services/...
+  ⚠️  Database: [Changes needed or not]
+
+Implementation Plan:
+  [Step 1] Create Angular component
+  [Step 2] Implement .NET service
+  [Step 3] Generate unit tests
+  
+Ready to proceed? (Yes/No)
+```
+
+---
+
+### Example 2: Story with Figma design (Story 34445)
+
+**Prompt:**
+
+```text
+Implement story 34445
+Figma design: https://www.figma.com/design/abc123/Provider-UI?node-id=10:25
+```
+
+**What happens:**
+
+- Agent fetches story 34445 from ADO
+- Agent reads your Figma design and extracts:
+  - Component names and structure
+  - UI fields and properties
+  - Styling and layout rules
+  - Interaction patterns
+- Generates code **aligned with both** story and design
+
+---
+
+### Example 3: Story without Figma (Story 34445)
+
+**Prompt:**
+
+```text
+Implement story 34445. No Figma design available.
+Focus on backend API and Angular component structure only.
+```
+
+**Result:**
+
+- Generates based on acceptance criteria alone
+- Creates component skeleton (ready for you to style)
+- Creates backend API endpoint
+
+---
+
+### Example 4: Analysis only, don't generate yet (Story 34445)
+
+**Prompt:**
+
+```text
+Analyze story 34445. Show me the impact analysis and which files will change.
+Do NOT generate any code yet.
+```
+
+**Output:** Impact assessment only (no files are created)
+
+---
+
+### Example 5: Generate only Angular UI (Story 34445)
+
+**Prompt:**
+
+```text
+For story 34445, generate ONLY the Angular component.
+Skip backend and tests.
+```
+
+**Generates:**
+
+- `component.ts` (TypeScript logic)
+- `component.html` (Template)
+- `component.scss` (Styles)
+- `component.spec.ts` (Component test)
+
+---
+
+### Example 6: Generate only backend (.NET) (Story 34445)
+
+**Prompt:**
+
+```text
+For story 34445, generate ONLY .NET Core backend code:
+- API controller
+- Service layer
+- DTOs and models
+- xUnit tests
+```
+
+**Generates:**
+
+- `*Controller.cs` (API endpoint)
+- `*Service.cs` (Business logic)
+- `*Dto.cs` (Data transfer objects)
+- `*Tests.cs` (Unit tests)
+
+---
+
+### Example 7: Generate only tests (Story 34445)
+
+**Prompt:**
+
+```text
+For story 34445, generate unit tests only.
+Create both:
+- Jasmine tests for Angular components
+- xUnit tests for .NET services
+```
+
+**Generates:**
+
+- Angular: `*.spec.ts` files
+- .NET: `*Tests.cs` files
+- Both with 80%\+ code coverage
+
+---
+
+### Example 8: Playwright E2E tests (Story 34445)
+
+**Prompt:**
+
+```text
+For story 34445, generate Playwright E2E tests.
+The application runs at: http://localhost:4200
+Save tests in: QEAutomation_Chetan/tests/
+```
+
+**Generates:**
+
+- `*.spec.ts` files in Playwright format
+- Ready to run: `npx playwright test`
+
+---
+
+### Example 9: Interactive mode with approval (Story 34445)
+
+**Prompt:**
+
+```text
+Implement story 34445.
+Walk me through each step before generating any code.
+```
+
+**What happens:**
+
+- Agent shows step-by-step plan
+- Asks for approval at each stage
+- You can modify requirements
+- Then generates code only when approved
+
+---
+
+### Quick Copy-Paste Examples for Story 34445
+
+| Use Case | Copy-Paste This |
+| --- | --- |
+| **Full implementation** | `Implement story 34445` |
+| **With Figma** | `Implement story 34445` <br /> `Figma: https://figma.com/...` |
+| **Analysis only** | `Analyze story 34445. Don't generate code.` |
+| **Angular only** | `Story 34445: Generate Angular component only` |
+| **.NET only** | `Story 34445: Generate .NET backend only` |
+| **Tests only** | `Story 34445: Generate unit tests (Jasmine + xUnit)` |
+| **E2E tests** | `Story 34445: Generate Playwright E2E tests` |
+| **No design** | `Story 34445: No Figma. Generate from acceptance criteria.` |
+
+---
+
+## 6. Troubleshooting
+
+### MCP Server not connecting
+
+| Problem | Fix |
+| --- | --- |
+| "MCP server failed to start" | Run `npx -y @azure-devops/mcp` in terminal to check for install errors |
+| "Authentication failed" | Regenerate your ADO PAT and update `mcp.json` |
+| "No tools available" | Restart VS Code after updating `mcp.json` |
+| Figma "401 Unauthorized" | Re-authenticate via browser when VS Code prompts |
+
+### Agent not found in Copilot Chat
+
+- Ensure the `.agent.md` file is inside `.github/` folder
+- Reload VS Code window: `Ctrl + Shift + P` then **Reload Window**
+- Ensure GitHub Copilot Chat extension is updated to the latest version
+
+### "No tests found" in Playwright
+
+- Ensure test files exist in the `tests/` folder
+- Test file names must match pattern: `*.spec.ts` or `*.test.ts`
+- Run: `npx playwright test --list` to see discovered tests
+
+---
+
+## Quick Reference Card
+
+| Action | Command |
+| --- | --- |
+| Open Copilot Chat | `Ctrl + Alt + I` |
+| Open MCP Settings | `Ctrl+Shift+P` then "Open MCP Settings" |
+| Run Playwright tests | `npx playwright test --project=chromium` |
+| View Playwright report | `npx playwright show-report` |
+| List discovered tests | `npx playwright test --list` |
+| Reload VS Code | `Ctrl+Shift+P` then "Reload Window" |
+
+---
+
+## 7. Complete Workflow Walkthrough (Story 34445)
+
+### Step-by-Step
+
+#### Step 1: Open Copilot Chat
+
+```text
+Press: Ctrl + Alt + I
+Result: Chat panel appears at bottom-right
+```
+
+#### Step 2: Select Agent
+
+```text
+Click the dropdown at top-left of chat (shows current agent)
+Select: fullstack-figma-cross-repo-story-agent
+```
+
+#### Step 3: Type Your Story Number
+
+```text
+Chat Input Box:
+┌──────────────────────────────────────┐
+│ Implement story 34445                │
+└──────────────────────────────────────┘
+```
+
+#### Step 4: Add Figma URL (Optional)
+
+```text
+If you have a Figma design, add it:
+┌──────────────────────────────────────────────────────────────┐
+│ Implement story 34445                                        │
+│ Figma: https://www.figma.com/design/abc123/UI?node-id=10:25 │
+└──────────────────────────────────────────────────────────────┘
+```
+
+#### Step 5: Press Enter
+
+```text
+Agent starts working...
+⏳ Fetching from Azure DevOps
+⏳ Reading Figma design
+⏳ Scanning workspace
+⏳ Building implementation plan
+```
+
+#### Step 6: Agent Shows Implementation Plan
+
+```text
+═══════════════════════════════════════════════════════════
+Story 34445 Analysis - IMPLEMENTATION PLAN
+═══════════════════════════════════════════════════════════
+
+📋 REQUIREMENTS:
+  • Feature: [Description from story]
+  • Acceptance Criteria: [Listed from ADO]
+
+🎨 DESIGN CONTEXT (if Figma provided):
+  • Components identified
+  • Styling rules
+  • Layout structure
+
+📂 WORKSPACE IMPACT:
+  Angular: src/app/components/...
+  .NET Core: Services/Controllers/...
+  Database: [Required or not]
+
+✅ READY TO IMPLEMENT? (Yes/No)
+```
+
+#### Step 7: Review and Approve
+
+```text
+You can:
+✓ Click "Yes" and the agent generates code
+✓ Click "No" to modify request
+✓ Ask questions and the agent clarifies
+```
+
+#### Step 8: Agent Generates Code
+
+```text
+Creating files...
+✅ Angular component files
+✅ .NET service files
+✅ Unit test files
+✅ DTOs and models
+
+Generated files are ready to use!
+```
+
+#### Step 9: Validation Checklist
+
+```text
+Agent provides checklist:
+☐ All generated files compile
+☐ Tests pass
+☐ Code follows project conventions
+☐ Accessibility requirements met
+☐ Ready to commit
+```
+
+---
+
+### Visual: Story to Code Flow
+
+```text
+┌─ YOUR WORKFLOW ─────────────────────────────────────────────┐
+│                                                              │
+│  [1] Open Copilot Chat                                       │
+│      └─→ Ctrl + Alt + I                                     │
+│                                                              │
+│  [2] Select Agent                                            │
+│      └─→ fullstack-figma-cross-repo-story-agent             │
+│                                                              │
+│  [3] Type Story Number                                       │
+│      └─→ "Implement story 34445"                            │
+│                                                              │
+│  [4] Add Figma URL (Optional)                                │
+│      └─→ "Figma: https://figma.com/..."                     │
+│                                                              │
+│  [5] Press ENTER                                             │
+│      │                                                        │
+│      ├─ Agent fetches from Azure DevOps                     │
+│      ├─ Agent reads Figma design                            │
+│      ├─ Agent scans workspace                               │
+│      └─ Agent builds implementation plan                    │
+│                                                              │
+│  [6] Agent asks for approval                                 │
+│      └─→ Review plan, click "Yes"                           │
+│                                                              │
+│  [7] Code Generation Starts                                  │
+│      │                                                        │
+│      ├─ Angular component files (.ts, .html, .scss)         │
+│      ├─ .NET Core files (Controller, Service, DTO)          │
+│      ├─ Unit tests (Jasmine + xUnit)                        │
+│      └─ Database files (if needed)                          │
+│                                                              │
+│  [8] Files Created                                           │
+│      └─→ Ready to test and deploy!                          │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+```
+
+---
+
+### What Gets Generated for Story 34445
+
+**📁 Angular Files:**
+
+```text
+src/app/components/
+├── story-34445/
+│   ├── story-34445.component.ts       ✨ Component logic
+│   ├── story-34445.component.html     ✨ Template
+│   ├── story-34445.component.scss     ✨ Styling
+│   └── story-34445.component.spec.ts  ✨ Component test
+└── services/
+    └── story-34445.service.ts         ✨ Angular service
+    └── story-34445.service.spec.ts    ✨ Service test
+```
+
+**🔷 .NET Core Files:**
+
+```text
+BH.BUC.Provider.ExperienceService/
+├── Controllers/
+│   └── Story34445Controller.cs        ✨ API endpoint
+├── Services/
+│   └── Story34445Service.cs           ✨ Business logic
+├── DTOs/
+│   └── Story34445Dto.cs               ✨ Data models
+└── Tests/
+    ├── Story34445ServiceTests.cs      ✨ Service tests
+    └── Story34445ControllerTests.cs   ✨ Controller tests
+```
+
+**✅ Test Files:**
+
+```text
+QEAutomation_Chetan/tests/
+├── story-34445.spec.ts                ✨ E2E tests (Playwright)
+└── integration.test.ts
+```
+
+---
+
+### Common Mistakes & How to Avoid Them
+
+| ❌ Wrong | ✅ Correct |
+| --- | --- |
+| "Implement 34445" | "Implement story 34445" |
+| Forgetting story number | Always include story ID |
+| Invalid Figma URL | Use full design file URL with node-id |
+| Wrong agent selected | Make sure you see `fullstack-figma-...` in dropdown |
+| No MCP servers configured | Check that Azure DevOps MCP is connected |
+| Asking for code changes during chat | Let agent propose plan first, then approve |
+
+---
+
+## Quick Navigation
+
+**Chetan's Documents:** [gist.github.com/chetan11fb](https://gist.github.com/chetan11fb/98cf08511e84b3abb95f1f2521aa5fea)
+
+- 🏠 [Back to Table of Contents](#table-of-contents)
+- 🔧 [MCP Setup](#3-mcp-server-setup-in-vs-code)
+- 💻 [Using the Agent](#4-how-to-use-the-custom-agent)
+- 📚 [Examples](#5-real-examples-with-story-number)
+- 🐛 [Troubleshooting](#6-troubleshooting)

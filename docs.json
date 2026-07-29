@@ -31,7 +31,18 @@
           "icon": "newspaper"
         }
       ]
-    }
+    },
+    "groups": [
+      {
+        "group": "Getting Started",
+        "pages": [
+          "index",
+          "quickstart",
+          "mcp-servers-setup-guide",
+          "mcp-copilot-guide"
+        ]
+      }
+    ]
   },
   "logo": {
     "light": "/logo/light.svg",
