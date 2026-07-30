@@ -1,47 +1,55 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "SDD spek Kit Installation"
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+```text
+From Requirement → Spec → Plan → Tasks → Code
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+1. /specify
+Open VS Code Copilot Chat → type /specify
 
-## Prerequisites
+Example:
+Create feature to save care recipient with special needs requirement.
 
-Before you begin, you must have:
+Output:
+Copilot generates spec.md with sections:
+- Overview
+- Components
+- API
+- Validation
+- Tests
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
 
-## Get started
+2. /plan
+Copilot reads spec.md and creates architecture plan.
 
-<Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+Output:
+plan.md includes:
+- Folder structure
+- Services
+- Interfaces
+- Angular components/services
+- .NET layers and repositories
 
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+3. /tasks
+Copilot breaks the plan into bite-sized implementation tasks.
 
-    ```bash
-    your-cli start
-    ```
-  </Step>
-</Steps>
+Output:
+tasks.md includes:
+- Numbered tasks
+- Ordered implementation steps
+- Testable development tasks
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+4. Implement
+Pick a task and ask Copilot to implement it.
+
+Example:
+Implement task 1: Create ProviderSearchComponent
+
+Output:
+- Clean code
+- Architecture-aligned implementation
+- Spec-compliant Angular + .NET code
+```
